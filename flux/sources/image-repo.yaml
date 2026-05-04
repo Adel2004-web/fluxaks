@@ -1,0 +1,24 @@
+# flux/sources/image-repo.yaml
+# FluxCD surveille l'ACR pour les nouvelles images
+
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: fluxaks-frontend
+  namespace: flux-system
+spec:
+  image: acrfluxaks.azurecr.io/fluxaks-frontend
+  interval: 1m
+  secretRef:
+    name: acr-credentials
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: fluxaks-backend
+  namespace: flux-system
+spec:
+  image: acrfluxaks.azurecr.io/fluxaks-backend
+  interval: 1m
+  secretRef:
+    name: acr-credentials

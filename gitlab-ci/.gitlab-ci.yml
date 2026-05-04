@@ -1,0 +1,111 @@
+# gitlab-ci/.gitlab-ci.yml
+
+stages:
+  - build
+  - test
+  - security
+  - push
+  - deploy
+
+variables:
+  DOCKER_IMAGE: $ACR_LOGIN_SERVER/fluxaks-app
+  DOCKER_TAG: $CI_COMMIT_SHORT_SHA
+
+# ── STAGE 1 : BUILD ─────────────────────────────────────
+build:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - docker login $ACR_LOGIN_SERVER -u $ACR_USERNAME -p $ACR_PASSWORD
+  script:
+    - echo "Construction de l'image Docker..."
+    - docker build -t $DOCKER_IMAGE:$DOCKER_TAG ./app
+    - docker tag $DOCKER_IMAGE:$DOCKER_TAG $DOCKER_IMAGE:latest
+  artifacts:
+    paths:
+      - app/
+    expire_in: 1 hour
+  only:
+    - main
+    - develop
+
+# ── STAGE 2 : TEST ──────────────────────────────────────
+test:
+  stage: test
+  image: node:20-alpine
+  script:
+    - echo "Lancement des tests unitaires..."
+    - cd app/backend
+    - npm install
+    - npm test
+  only:
+    - main
+    - develop
+
+# ── STAGE 3 : SECURITY SCAN ─────────────────────────────
+trivy_scan:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - echo "Scan de vulnérabilités Trivy..."
+    - trivy image --exit-code 0 --severity HIGH,CRITICAL
+        --no-progress $DOCKER_IMAGE:$DOCKER_TAG
+  allow_failure: true
+  only:
+    - main
+
+sast:
+  stage: security
+  image: returntocorp/semgrep
+  script:
+    - echo "Analyse SAST avec Semgrep..."
+    - semgrep --config=auto ./app --json > sast-report.json
+  artifacts:
+    paths:
+      - sast-report.json
+    expire_in: 1 week
+  allow_failure: true
+  only:
+    - main
+
+# ── STAGE 4 : PUSH ACR ──────────────────────────────────
+push_acr:
+  stage: push
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - docker login $ACR_LOGIN_SERVER -u $ACR_USERNAME -p $ACR_PASSWORD
+  script:
+    - echo "Push de l'image vers ACR..."
+    - docker push $DOCKER_IMAGE:$DOCKER_TAG
+    - docker push $DOCKER_IMAGE:latest
+    - echo "Image poussée → $DOCKER_IMAGE:$DOCKER_TAG"
+  only:
+    - main
+
+# ── STAGE 5 : DEPLOY AKS ────────────────────────────────
+deploy_aks:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  before_script:
+    - echo $KUBE_CONFIG | base64 -d > ~/.kube/config
+  script:
+    - echo "Déploiement sur AKS..."
+    - kubectl set image deployment/frontend
+        frontend=$DOCKER_IMAGE:$DOCKER_TAG
+        -n production
+    - kubectl set image deployment/backend
+        backend=$DOCKER_IMAGE:$DOCKER_TAG
+        -n production
+    - kubectl rollout status deployment/frontend -n production
+    - kubectl rollout status deployment/backend -n production
+  only:
+    - main
+  environment:
+    name: production
+    url: https://fluxaks.example.com

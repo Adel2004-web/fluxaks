@@ -1,0 +1,15 @@
+# flux/sources/git-repo.yaml
+# FluxCD surveille ce repo Git en permanence
+
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: fluxaks-repo
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://gitlab.example.com/fluxaks/fluxaks.git
+  secretRef:
+    name: gitlab-credentials
+  ref:
+    branch: main

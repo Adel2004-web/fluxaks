@@ -1,0 +1,44 @@
+# monitoring/alertmanager/configmap.yaml
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: monitoring
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+
+    route:
+      group_by: ['alertname', 'cluster']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      receiver: 'slack-notifications'
+      routes:
+        - match:
+            severity: critical
+          receiver: 'slack-critical'
+
+    receivers:
+      - name: 'slack-notifications'
+        slack_configs:
+          - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+            channel: '#fluxaks-alerts'
+            title: '⚠️ [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+            text: |
+              *Cluster:* {{ .CommonLabels.cluster }}
+              *Sévérité:* {{ .CommonLabels.severity }}
+              {{ range .Alerts }}
+              *Description:* {{ .Annotations.description }}
+              {{ end }}
+
+      - name: 'slack-critical'
+        slack_configs:
+          - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+            channel: '#fluxaks-critical'
+            title: '🔴 CRITIQUE : {{ .CommonLabels.alertname }}'
+            text: |
+              *Pod/Service:* {{ .CommonLabels.pod }}
+              *Description:* {{ .CommonAnnotations.description }}

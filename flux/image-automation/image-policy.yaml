@@ -1,0 +1,26 @@
+# flux/image-automation/image-policy.yaml
+# Sélectionne toujours le tag le plus récent de type semver
+
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: fluxaks-frontend-policy
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: fluxaks-frontend
+  policy:
+    semver:
+      range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: fluxaks-backend-policy
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: fluxaks-backend
+  policy:
+    semver:
+      range: ">=1.0.0"

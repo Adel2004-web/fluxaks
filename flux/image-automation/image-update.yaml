@@ -1,0 +1,33 @@
+# flux/image-automation/image-update.yaml
+# Quand une nouvelle image est détectée → commit auto dans Git
+
+apiVersion: image.toolkit.fluxcd.io/v1beta1
+kind: ImageUpdateAutomation
+metadata:
+  name: fluxaks-image-update
+  namespace: flux-system
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: fluxaks-repo
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        email: fluxbot@fluxaks.com
+        name: FluxBot
+      messageTemplate: |
+        🤖 Auto-update image tags
+        
+        Updated by FluxCD ImageAutomation
+        {{ range .Updated.Images -}}
+        - {{ . }}
+        {{ end -}}
+    push:
+      branch: main
+  update:
+    path: ./kubernetes
+    strategy: Setters
